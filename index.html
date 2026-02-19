@@ -1,0 +1,552 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>curl & coast · 3-screen booking</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      font-family: 'Segoe UI', 'Poppins', sans-serif;
+    }
+
+    body {
+      background: linear-gradient(145deg, #f9e5d8, #f0d1be);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1rem;
+    }
+
+    /* main app container */
+    .app-container {
+      max-width: 400px;
+      width: 100%;
+      background: #fff9f2;
+      border-radius: 40px;
+      box-shadow: 0 25px 40px -10px rgba(80, 50, 30, 0.3);
+      overflow: hidden;
+      position: relative;
+      height: 700px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* header consistent across screens */
+    .app-header {
+      background: #b48166;
+      padding: 1.5rem 1.5rem 1rem;
+      color: white;
+    }
+    .app-header h1 {
+      font-size: 1.8rem;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .app-header h1 i {
+      font-size: 2rem;
+    }
+    .app-header p {
+      opacity: 0.9;
+      font-size: 0.9rem;
+      margin-top: 4px;
+    }
+
+    /* screen container - only one visible at a time */
+    .screen {
+      flex: 1;
+      padding: 1.5rem;
+      overflow-y: auto;
+      display: none;
+      flex-direction: column;
+    }
+    .screen.active {
+      display: flex;
+    }
+
+    /* screen 1: service selection */
+    .service-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      margin: 1rem 0 2rem;
+    }
+    .service-card {
+      background: #fef7f0;
+      border: 2px solid #e7cfbe;
+      border-radius: 24px;
+      padding: 1.5rem 0.5rem;
+      text-align: center;
+      cursor: pointer;
+      transition: 0.2s;
+      box-shadow: 0 6px 0 #c9a58b;
+    }
+    .service-card i {
+      font-size: 2.5rem;
+      color: #9d6e53;
+      margin-bottom: 8px;
+    }
+    .service-card h3 {
+      color: #5a3f30;
+      font-weight: 600;
+    }
+    .service-card.selected {
+      background: #ecd7c9;
+      border-color: #b4795b;
+      box-shadow: 0 2px 0 #9d6e53;
+      transform: translateY(4px);
+    }
+    .service-card .price {
+      color: #b45f3a;
+      font-weight: 700;
+      margin-top: 8px;
+      font-size: 1.2rem;
+    }
+
+    /* screen 2: date & time */
+    .section-label {
+      font-size: 1rem;
+      font-weight: 600;
+      color: #775544;
+      margin: 1rem 0 0.5rem;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .date-scroll {
+      display: flex;
+      gap: 12px;
+      overflow-x: auto;
+      padding: 8px 0 16px;
+      scrollbar-width: thin;
+    }
+    .date-chip {
+      min-width: 80px;
+      background: #f5e4d9;
+      border-radius: 30px;
+      padding: 12px 0;
+      text-align: center;
+      border: 2px solid transparent;
+      cursor: pointer;
+      box-shadow: 0 4px 0 #c9a58b;
+    }
+    .date-chip .day {
+      font-size: 1.2rem;
+      font-weight: 700;
+      color: #4d3629;
+    }
+    .date-chip .date {
+      font-size: 0.8rem;
+      color: #7e5b47;
+    }
+    .date-chip.selected {
+      background: #b48166;
+      border-color: #ffe2d1;
+      box-shadow: 0 2px 0 #6e4f3c;
+    }
+    .date-chip.selected .day,
+    .date-chip.selected .date {
+      color: white;
+    }
+
+    .time-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin: 0.5rem 0 1.5rem;
+    }
+    .time-slot {
+      background: white;
+      border: 2px solid #e2cbbd;
+      border-radius: 40px;
+      padding: 12px 0;
+      text-align: center;
+      font-weight: 600;
+      color: #5e3f2e;
+      cursor: pointer;
+      box-shadow: 0 4px 0 #bda392;
+    }
+    .time-slot.selected {
+      background: #ac7b60;
+      border-color: #f9d7c2;
+      color: white;
+      box-shadow: 0 2px 0 #5f3f2e;
+      transform: translateY(2px);
+    }
+
+    /* screen 3: confirmation */
+    .summary-card {
+      background: #f3e0d3;
+      border-radius: 40px;
+      padding: 2rem;
+      margin: 1rem 0 2rem;
+      text-align: center;
+      border: 3px solid #ffe7db;
+    }
+    .summary-icon {
+      font-size: 4rem;
+      color: #b48166;
+      margin-bottom: 1rem;
+    }
+    .summary-detail {
+      background: white;
+      border-radius: 30px;
+      padding: 1.2rem;
+      margin: 1rem 0;
+      text-align: left;
+    }
+    .summary-row {
+      display: flex;
+      justify-content: space-between;
+      padding: 0.8rem 0;
+      border-bottom: 1px dashed #dbbcac;
+    }
+    .summary-row:last-child {
+      border-bottom: none;
+    }
+    .summary-label {
+      color: #6f4f3b;
+      font-weight: 500;
+    }
+    .summary-value {
+      font-weight: 700;
+      color: #412f24;
+    }
+
+    /* navigation buttons */
+    .nav-buttons {
+      display: flex;
+      gap: 12px;
+      margin-top: auto;
+      padding-top: 1rem;
+    }
+    .nav-btn {
+      flex: 1;
+      padding: 1rem;
+      border: none;
+      border-radius: 50px;
+      font-weight: 600;
+      font-size: 1.1rem;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: 0.1s;
+    }
+    .nav-btn.primary {
+      background: #7c5f4e;
+      color: white;
+      box-shadow: 0 5px 0 #4d3a2e;
+    }
+    .nav-btn.secondary {
+      background: #e7d9cf;
+      color: #4d3a2e;
+      box-shadow: 0 5px 0 #bea995;
+    }
+    .nav-btn:active {
+      transform: translateY(4px);
+      box-shadow: none;
+    }
+
+    /* storage badge */
+    .storage-badge {
+      background: #e7cfbe;
+      padding: 0.8rem;
+      border-radius: 30px;
+      text-align: center;
+      font-size: 0.9rem;
+      margin-top: 1rem;
+      color: #412f24;
+    }
+  </style>
+</head>
+<body>
+  <div class="app-container">
+    <!-- header (same for all screens) -->
+    <div class="app-header">
+      <h1><i class="fas fa-scissors"></i> curl & coast</h1>
+      <p><i class="fa-regular fa-clock"></i> book your moment of beauty</p>
+    </div>
+
+    <!-- SCREEN 1: SERVICES -->
+    <div class="screen active" id="screen1">
+      <h2 style="color: #5a3f30; margin-bottom: 0.5rem;">choose your service</h2>
+      <div class="service-grid" id="serviceGrid">
+        <!-- filled by JS -->
+      </div>
+      
+      <div class="nav-buttons">
+        <button class="nav-btn primary" id="toScreen2Btn" disabled>
+          <i class="fa-regular fa-calendar"></i> next
+        </button>
+      </div>
+    </div>
+
+    <!-- SCREEN 2: DATE & TIME -->
+    <div class="screen" id="screen2">
+      <h2 style="color: #5a3f30; margin-bottom: 0.5rem;">pick date & time</h2>
+      
+      <div class="section-label"><i class="fa-regular fa-calendar"></i> available dates</div>
+      <div class="date-scroll" id="dateContainer"></div>
+      
+      <div class="section-label"><i class="fa-regular fa-clock"></i> time slots</div>
+      <div class="time-grid" id="timeGrid"></div>
+      
+      <div class="nav-buttons">
+        <button class="nav-btn secondary" id="backToScreen1Btn">
+          <i class="fa-regular fa-arrow-left"></i> back
+        </button>
+        <button class="nav-btn primary" id="toScreen3Btn" disabled>
+          <i class="fa-regular fa-circle-check"></i> review
+        </button>
+      </div>
+    </div>
+
+    <!-- SCREEN 3: CONFIRMATION -->
+    <div class="screen" id="screen3">
+      <div class="summary-card">
+        <div class="summary-icon"><i class="fa-regular fa-calendar-check"></i></div>
+        <h2 style="color: #412f24;">almost done!</h2>
+        
+        <div class="summary-detail" id="summaryDetails">
+          <!-- filled by JS -->
+        </div>
+        
+        <p style="margin: 1rem 0; color: #7e5b47;">
+          <i class="fa-regular fa-heart"></i> we'll save this locally
+        </p>
+      </div>
+      
+      <div class="nav-buttons">
+        <button class="nav-btn secondary" id="backToScreen2Btn">
+          <i class="fa-regular fa-pen"></i> edit
+        </button>
+        <button class="nav-btn primary" id="confirmBookingBtn">
+          <i class="fa-regular fa-bookmark"></i> confirm
+        </button>
+      </div>
+      
+      <div class="storage-badge" id="storageBadge">
+        <i class="fa-regular fa-hard-drive"></i> <span id="bookingCount">0</span> bookings saved
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function() {
+      // ========== DATA ==========
+      const services = [
+        { name: 'Haircut', icon: 'fa-solid fa-scissors', price: '$45', id: 'hair' },
+        { name: 'Color', icon: 'fa-solid fa-palette', price: '$85', id: 'color' },
+        { name: 'Nails', icon: 'fa-regular fa-hand-peace', price: '$35', id: 'nails' },
+        { name: 'Massage', icon: 'fa-solid fa-spa', price: '$65', id: 'massage' }
+      ];
+
+      // generate next 5 days
+      function generateDates() {
+        const days = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
+        const months = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN'];
+        const dates = [];
+        const today = new Date();
+        for (let i = 1; i <= 5; i++) {
+          const d = new Date(today);
+          d.setDate(today.getDate() + i);
+          dates.push({
+            display: `${days[d.getDay()]} ${d.getDate()} ${months[d.getMonth()]}`,
+            value: d.toISOString().split('T')[0],
+            dayNum: d.getDate()
+          });
+        }
+        return dates;
+      }
+      const dateOptions = generateDates();
+
+      const timeSlots = ['9:00', '10:30', '12:00', '14:00', '15:30', '17:00', '18:30', '20:00'];
+
+      // ========== STATE ==========
+      let selectedService = null;
+      let selectedDate = null;
+      let selectedTime = null;
+      let bookings = [];
+
+      // ========== LOAD STORAGE ==========
+      function loadBookings() {
+        const stored = localStorage.getItem('curl_bookings');
+        bookings = stored ? JSON.parse(stored) : [];
+        updateBookingCounter();
+      }
+      
+      function saveBooking() {
+        if (!selectedService || !selectedDate || !selectedTime) return;
+        
+        const booking = {
+          id: Date.now(),
+          service: selectedService.name,
+          price: selectedService.price,
+          date: selectedDate,
+          time: selectedTime,
+          bookedOn: new Date().toLocaleString()
+        };
+        bookings.push(booking);
+        localStorage.setItem('curl_bookings', JSON.stringify(bookings));
+        updateBookingCounter();
+        
+        // show success and reset to screen 1
+        alert('✅ booking confirmed! check the counter below');
+        resetSelections();
+        showScreen(1);
+      }
+
+      function updateBookingCounter() {
+        document.getElementById('bookingCount').innerText = bookings.length;
+      }
+
+      // ========== RENDER FUNCTIONS ==========
+      function renderServices() {
+        const grid = document.getElementById('serviceGrid');
+        grid.innerHTML = '';
+        services.forEach(service => {
+          const card = document.createElement('div');
+          card.className = 'service-card';
+          card.innerHTML = `
+            <i class="${service.icon}"></i>
+            <h3>${service.name}</h3>
+            <div class="price">${service.price}</div>
+          `;
+          card.addEventListener('click', () => {
+            document.querySelectorAll('.service-card').forEach(c => c.classList.remove('selected'));
+            card.classList.add('selected');
+            selectedService = service;
+            document.getElementById('toScreen2Btn').disabled = false;
+          });
+          grid.appendChild(card);
+        });
+      }
+
+      function renderDates() {
+        const container = document.getElementById('dateContainer');
+        container.innerHTML = '';
+        dateOptions.forEach(date => {
+          const chip = document.createElement('div');
+          chip.className = 'date-chip';
+          chip.innerHTML = `
+            <div class="day">${date.display.split(' ')[0]}</div>
+            <div class="date">${date.display.split(' ')[1]} ${date.display.split(' ')[2]}</div>
+          `;
+          chip.addEventListener('click', () => {
+            document.querySelectorAll('.date-chip').forEach(d => d.classList.remove('selected'));
+            chip.classList.add('selected');
+            selectedDate = date.display;
+            checkScreen2Complete();
+          });
+          container.appendChild(chip);
+        });
+      }
+
+      function renderTimes() {
+        const grid = document.getElementById('timeGrid');
+        grid.innerHTML = '';
+        timeSlots.forEach(time => {
+          const slot = document.createElement('div');
+          slot.className = 'time-slot';
+          slot.innerText = time;
+          slot.addEventListener('click', () => {
+            document.querySelectorAll('.time-slot').forEach(t => t.classList.remove('selected'));
+            slot.classList.add('selected');
+            selectedTime = time;
+            checkScreen2Complete();
+          });
+          grid.appendChild(slot);
+        });
+      }
+
+      function checkScreen2Complete() {
+        const nextBtn = document.getElementById('toScreen3Btn');
+        nextBtn.disabled = !(selectedDate && selectedTime);
+      }
+
+      function updateSummaryScreen() {
+        const summaryDiv = document.getElementById('summaryDetails');
+        summaryDiv.innerHTML = `
+          <div class="summary-row">
+            <span class="summary-label"><i class="fa-regular fa-spa"></i> service</span>
+            <span class="summary-value">${selectedService?.name || '—'} ${selectedService?.price || ''}</span>
+          </div>
+          <div class="summary-row">
+            <span class="summary-label"><i class="fa-regular fa-calendar"></i> date</span>
+            <span class="summary-value">${selectedDate || '—'}</span>
+          </div>
+          <div class="summary-row">
+            <span class="summary-label"><i class="fa-regular fa-clock"></i> time</span>
+            <span class="summary-value">${selectedTime || '—'}</span>
+          </div>
+        `;
+      }
+
+      function resetSelections() {
+        selectedService = null;
+        selectedDate = null;
+        selectedTime = null;
+        
+        // reset UI
+        document.querySelectorAll('.service-card.selected').forEach(c => c.classList.remove('selected'));
+        document.querySelectorAll('.date-chip.selected').forEach(d => d.classList.remove('selected'));
+        document.querySelectorAll('.time-slot.selected').forEach(t => t.classList.remove('selected'));
+        
+        document.getElementById('toScreen2Btn').disabled = true;
+        document.getElementById('toScreen3Btn').disabled = true;
+      }
+
+      // ========== SCREEN NAVIGATION ==========
+      const screens = {
+        1: document.getElementById('screen1'),
+        2: document.getElementById('screen2'),
+        3: document.getElementById('screen3')
+      };
+
+      function showScreen(screenNumber) {
+        Object.values(screens).forEach(s => s.classList.remove('active'));
+        screens[screenNumber].classList.add('active');
+        
+        if (screenNumber === 3) {
+          updateSummaryScreen();
+        }
+      }
+
+      // ========== EVENT LISTENERS ==========
+      document.getElementById('toScreen2Btn').addEventListener('click', () => {
+        showScreen(2);
+      });
+
+      document.getElementById('backToScreen1Btn').addEventListener('click', () => {
+        showScreen(1);
+      });
+
+      document.getElementById('backToScreen2Btn').addEventListener('click', () => {
+        showScreen(2);
+      });
+
+      document.getElementById('toScreen3Btn').addEventListener('click', () => {
+        showScreen(3);
+      });
+
+      document.getElementById('confirmBookingBtn').addEventListener('click', () => {
+        saveBooking();
+      });
+
+      // ========== INIT ==========
+      renderServices();
+      renderDates();
+      renderTimes();
+      loadBookings();
+    })();
+  </script>
+</body>
+</html>
